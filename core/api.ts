@@ -91,7 +91,7 @@ export function parseRequest(body: unknown): ApiRequest {
   }
 }
 
-/** 異動的目的地要在班級清單與幼兒名單裡；回傳不符的描述，空陣列表示都可以。 */
+/** 異動的目的地要在班級清單與學生名單裡；回傳不符的描述，空陣列表示都可以。 */
 export function unknownTargets(changes: readonly Change[], classes: readonly string[], roster: Roster): string[] {
   const unknown = new Set<string>();
   for (const { to } of changes) {
