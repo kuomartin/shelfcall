@@ -1,9 +1,9 @@
-// 試算表的分頁結構：Books 與幼兒（人維護）、異動紀錄與借閱紀錄（程式寫入）。
+// 試算表的分頁結構：Books 與學生（人維護）、異動紀錄與借閱紀錄（程式寫入）。
 
 import { CODE_FIELD, ROSTER_CLASS_FIELD, ROSTER_NAME_FIELD, ROSTER_SEAT_FIELD, type Table } from "../../core/books.ts";
 
 export const BOOKS_SHEET = "Books";
-export const ROSTER_SHEET = "幼兒";
+export const ROSTER_SHEET = "學生";
 export const LOG_SHEET = "異動紀錄";
 export const LOG_HEADERS = ["seq", "scanId", "時間", CODE_FIELD, "書名", "動作", "從", "到", "借閱班級", "借閱人", "入口"];
 export const LOAN_SHEET = "借閱紀錄";

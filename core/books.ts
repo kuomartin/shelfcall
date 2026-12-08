@@ -1,4 +1,4 @@
-// Books 分頁與幼兒分頁：掃描頁的書目快取、幼兒名單與書目檢查。依標題名稱找欄位，不依位置。
+// Books 分頁與學生分頁：掃描頁的書目快取、學生名單與書目檢查。依標題名稱找欄位，不依位置。
 
 export const CODE_FIELD = "主條碼";
 export const TITLE_FIELD = "書名";
@@ -34,7 +34,7 @@ export interface Catalog {
   books: CatalogBook[];
 }
 
-/** 班級 → 幼兒姓名，依座號排序；沒有座號的排在後面，依分頁上的順序。 */
+/** 班級 → 學生姓名，依座號排序；沒有座號的排在後面，依分頁上的順序。 */
 export type Roster = Record<string, string[]>;
 
 export function text(value: unknown): string {
@@ -44,7 +44,7 @@ export function text(value: unknown): string {
 /** 由位置決定，寫進 Books 的狀態欄方便篩選。 */
 export function statusOf(location: string): string {
   if (location === SCHOOL) return "在館";
-  if (location === ON_LOAN) return "幼兒借閱中";
+  if (location === ON_LOAN) return "學生借閱中";
   return location ? "班級使用中" : "";
 }
 
@@ -106,7 +106,7 @@ export function bookIndex(table: Table): Map<string, number> {
 function rosterColumns(table: Table): { cls: number; name: number; seat: number } {
   const cls = table.headers.indexOf(ROSTER_CLASS_FIELD);
   const name = table.headers.indexOf(ROSTER_NAME_FIELD);
-  if (cls === -1 || name === -1) throw new Error(`幼兒分頁缺少欄位：${ROSTER_CLASS_FIELD}、${ROSTER_NAME_FIELD}`);
+  if (cls === -1 || name === -1) throw new Error(`學生分頁缺少欄位：${ROSTER_CLASS_FIELD}、${ROSTER_NAME_FIELD}`);
   return { cls, name, seat: table.headers.indexOf(ROSTER_SEAT_FIELD) };
 }
 
@@ -133,7 +133,7 @@ export interface Issue {
   sheet: string;
   /** 試算表上的列號（標題列是第 1 列）。 */
   row: number;
-  /** 這一列是什麼：Books 是主條碼與書名，幼兒是班級與姓名。 */
+  /** 這一列是什麼：Books 是主條碼與書名，學生是班級與姓名。 */
   label: string;
   problem: string;
 }
@@ -178,7 +178,7 @@ export function checkRoster(table: Table, classes: readonly string[]): Issue[] {
     const cls = text(row[col.cls]);
     const name = text(row[col.name]);
     if (!cls && !name) return;
-    const add = (problem: string) => issues.push({ sheet: "幼兒", row: i + 2, label: [cls, name].filter(Boolean).join(" "), problem });
+    const add = (problem: string) => issues.push({ sheet: "學生", row: i + 2, label: [cls, name].filter(Boolean).join(" "), problem });
     if (!name) add("沒有姓名");
     if (!cls) add("沒有班級");
     else if (cls === SCHOOL || !classes.includes(cls)) add(`班級「${cls}」不在班級清單裡`);

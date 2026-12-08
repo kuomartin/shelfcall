@@ -37,7 +37,7 @@ export function setupPage(deploymentId: string | null): string {
 export function staffLinkDialog(deploymentId: string): string {
   const url = staffUrl(deploymentId);
   return `${STYLE}
-<p>把這個連結或 QR code 交給老師。知道連結的人就能刷書，也看得到幼兒名單。</p>
+<p>把這個連結或 QR code 交給老師。知道連結的人就能刷書，也看得到學生名單。</p>
 <p><a href="${escape(url)}" target="_blank"><code>${escape(url)}</code></a></p>
 <div id="qr"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>

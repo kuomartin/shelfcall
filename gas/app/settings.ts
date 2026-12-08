@@ -28,7 +28,7 @@ export function catalogVersion(): string {
   return props().getProperty(KEY.catalogVersion) ?? "0";
 }
 
-/** Books、幼兒分頁或班級清單變了：各裝置下次同步時重抓書目快取與幼兒名單。 */
+/** Books、學生分頁或班級清單變了：各裝置下次同步時重抓書目快取與學生名單。 */
 export function bumpCatalogVersion(): void {
   props().setProperty(KEY.catalogVersion, String(Date.now()));
 }

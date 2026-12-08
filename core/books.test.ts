@@ -48,7 +48,7 @@ test("catalog skips rows without a barcode and keeps the first of duplicates", (
 });
 
 test("status follows the location", () => {
-  assert.deepEqual(["學校", "海洋", "借出中", ""].map(statusOf), ["在館", "班級使用中", "幼兒借閱中", ""]);
+  assert.deepEqual(["學校", "海洋", "借出中", ""].map(statusOf), ["在館", "班級使用中", "學生借閱中", ""]);
 });
 
 test("checkBooks lists rows a person has to fix", () => {

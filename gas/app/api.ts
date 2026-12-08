@@ -35,10 +35,10 @@ function timer(): { mark(label: string): void; result(): Record<string, number> 
 function sync(req: SyncRequest): SyncResult {
   const t = timer();
   const classes = getClasses();
-  // 幼兒分頁只在有借閱時才讀。
+  // 學生分頁只在有借閱時才讀。
   const roster = req.changes.some((c) => c.to.borrower) ? buildRoster(readRoster(), classes) : {};
   const unknown = unknownTargets(req.changes, classes, roster);
-  if (unknown.length) throw new Error(`不在班級清單或幼兒名單裡：${unknown.join("、")}，請重新整理掃描頁`);
+  if (unknown.length) throw new Error(`不在班級清單或學生名單裡：${unknown.join("、")}，請重新整理掃描頁`);
 
   const deferred = new DeferredBookStore();
   const lock = LockService.getScriptLock();

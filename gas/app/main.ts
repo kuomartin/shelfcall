@@ -47,7 +47,7 @@ export function onOpen(): void {
     .addToUi();
 }
 
-/** simple trigger：Books 或幼兒分頁被手動編輯時，讓各裝置重抓書目快取與幼兒名單。script 自己的寫入不會觸發。 */
+/** simple trigger：Books 或學生分頁被手動編輯時，讓各裝置重抓書目快取與學生名單。script 自己的寫入不會觸發。 */
 export function onEdit(e: GoogleAppsScript.Events.SheetsOnEdit): void {
   const name = e.range.getSheet().getName();
   if (name === BOOKS_SHEET || name === ROSTER_SHEET) bumpCatalogVersion();

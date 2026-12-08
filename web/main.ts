@@ -1,4 +1,4 @@
-// 掃描頁：選定班級後連續刷書，放置模式把書放到班級（借閱中的書就是還書），借閱模式借給點選的幼兒。
+// 掃描頁：選定班級後連續刷書，放置模式把書放到班級（借閱中的書就是還書），借閱模式借給點選的學生。
 // 條碼一律先進輸入框（手動、條碼槍、相機），畫面預覽刷下去的結果，按確認或 Enter 才刷。
 // 書目快取本機判定、先回應再背景同步、離線禁止刷書。
 
@@ -108,7 +108,7 @@ let catalogVersion: string | null = null;
 let roster: Roster = {};
 type Mode = "place" | "lend";
 let mode: Mode = load("mode") === "lend" ? "lend" : "place";
-/** 借閱模式點選的幼兒；換班或重新整理就清掉，免得把書記到上一位名下。 */
+/** 借閱模式點選的學生；換班或重新整理就清掉，免得把書記到上一位名下。 */
 let child: string | null = null;
 const recent: Recent[] = [];
 let lastSuccessAt: number | null = null;
@@ -231,7 +231,7 @@ function renderLoans(): void {
   );
 }
 
-/** 接下來刷的書會變成什麼狀態；借閱模式還沒點選幼兒時是錯誤訊息。 */
+/** 接下來刷的書會變成什麼狀態；借閱模式還沒點選學生時是錯誤訊息。 */
 function target(): State | string {
   const cls = ui.cls.value;
   if (mode === "place") return place(cls);
@@ -252,7 +252,7 @@ function renderTarget(): void {
   if (mode === "lend") {
     if (!names.length) {
       const p = document.createElement("p");
-      p.textContent = "幼兒分頁沒有這一班的名單，請管理者新增。";
+      p.textContent = "學生分頁沒有這一班的名單，請管理者新增。";
       ui.children.replaceChildren(p);
     } else {
       ui.children.replaceChildren(
