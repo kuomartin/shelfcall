@@ -1,16 +1,21 @@
 // 掃描頁：選定班級後連續刷書，放置模式把書放到班級（借閱中的書就是還書），借閱模式借給點選的幼兒。
+// 條碼一律先進輸入框（手動、條碼槍、相機），畫面預覽刷下去的結果，按確認或 Enter 才刷。
 // 書目快取本機判定、先回應再背景同步、離線禁止刷書。
 
 import type { ApiRequest, ApiResponse, BootstrapResult, SyncResult } from "../core/api.ts";
 import { SCHOOL, type Roster } from "../core/books.ts";
 import { connectivity, Shelf, SyncClient, type Connectivity, type Outcome } from "../core/client.ts";
 import { actionOf, describeState, loan, place, type Change, type State } from "../core/sync.ts";
+import { coverCrop } from "./crop.ts";
 import { beep } from "./sound.ts";
 
 const BUSY_INTERVAL_MS = 3_000;
 const IDLE_INTERVAL_MS = 10_000;
 const ENQUEUE_DELAY_MS = 500;
-const CAMERA_REPEAT_MS = 3_000;
+/** 輸入框裡是預覽中的條碼、且閒置超過這麼久時，下一次輸入視為新的條碼，先清空：條碼槍刷下一本不會接在上一個後面。 */
+const REPLACE_IDLE_MS = 1_500;
+/** 相機偵測用的 canvas 寬度上限；橫條裁切後再縮小，解碼較快。 */
+const DETECT_MAX_WIDTH = 1280;
 const RECENT_LIMIT = 50;
 
 const params = new URLSearchParams(location.hash.slice(1));
@@ -29,7 +34,9 @@ const ui = {
   form: $<HTMLFormElement>("form"),
   input: $<HTMLInputElement>("input"),
   camera: $<HTMLButtonElement>("camera"),
+  cameraBox: $("camera-box"),
   video: $<HTMLVideoElement>("video"),
+  preview: $("preview"),
   result: $("result"),
   recent: $<HTMLOListElement>("recent"),
   loansTitle: $("loans-title"),
@@ -185,6 +192,25 @@ function shortDate(at: number): string {
   return `${d.getMonth() + 1}/${d.getDate()}`;
 }
 
+/** 輸入框裡的條碼按下確認會發生什麼。只預覽，不改任何狀態；找不到條碼時不顯示，確認時才報錯。 */
+function renderPreview(): void {
+  const code = ui.input.value.trim();
+  const t = target();
+  const outcome =
+    code && catalogVersion !== null && typeof t !== "string" ? shelf.scan(code, t, client.pending(), { scanId: "", at: 0 }) : null;
+  if (!outcome || outcome.kind === "unknown") {
+    ui.preview.hidden = true;
+    return;
+  }
+  ui.preview.hidden = false;
+  ui.preview.className = `preview ${outcome.kind}`;
+  ui.preview.textContent = outcome.kind === "change" ? `確認後：${describe(outcome)}` : `${describe(outcome)}，不會變動`;
+}
+
+function previewing(): boolean {
+  return !ui.preview.hidden;
+}
+
 /** 本班借閱中的書；選學校時不顯示。 */
 function renderLoans(): void {
   const cls = ui.cls.value;
@@ -248,12 +274,14 @@ function renderTarget(): void {
   const t = target();
   ui.target.className = typeof t === "string" ? "target missing" : `target ${mode}`;
   ui.target.textContent = typeof t === "string" ? t : mode === "lend" ? `借給：${child}` : `放到：${cls}（借閱中的書會還書）`;
+  renderPreview();
 }
 
 function render(): void {
   renderStatus();
   renderRecent();
   renderLoans();
+  renderPreview();
 }
 
 function applyBootstrap(data: BootstrapResult): void {
@@ -347,11 +375,22 @@ function undo(r: Recent): void {
   record(outcome, n.at);
 }
 
+let lastInputAt = 0;
+
+/** 確認：按確認鈕，或在輸入框按 Enter。重新判定，不沿用預覽：預覽之後其他入口可能已經改過這一冊。 */
 ui.form.addEventListener("submit", (ev) => {
   ev.preventDefault();
   const value = ui.input.value;
   ui.input.value = "";
   scan(value);
+  renderPreview();
+});
+ui.input.addEventListener("beforeinput", (ev) => {
+  if (ev.inputType.startsWith("insert") && previewing() && Date.now() - lastInputAt > REPLACE_IDLE_MS) ui.input.value = "";
+});
+ui.input.addEventListener("input", () => {
+  lastInputAt = Date.now();
+  renderPreview();
 });
 ui.cls.addEventListener("change", () => {
   store("class", ui.cls.value);
@@ -371,13 +410,13 @@ ui.placeMode.addEventListener("click", () => setMode("place"));
 ui.lendMode.addEventListener("click", () => setMode("lend"));
 
 interface Detector {
-  detect(source: HTMLVideoElement): Promise<{ rawValue: string }[]>;
+  detect(source: HTMLCanvasElement): Promise<{ rawValue: string }[]>;
 }
 declare const BarcodeDetector:
   | { new (options: { formats: string[] }): Detector; getSupportedFormats(): Promise<string[]> }
   | undefined;
 
-type Detect = (video: HTMLVideoElement) => Promise<string | null>;
+type Detect = (canvas: HTMLCanvasElement) => Promise<string | null>;
 
 /** 內建的 BarcodeDetector 支援全部所需格式才用；否則載入 ponyfill。 */
 async function createDetector(): Promise<Detect> {
@@ -389,24 +428,45 @@ async function createDetector(): Promise<Detect> {
   } else {
     detector = createPonyfill(new URL(WASM_FILE, document.baseURI).href);
   }
-  return async (video) => (await detector.detect(video).catch(() => []))[0]?.rawValue ?? null;
+  return async (canvas) => (await detector.detect(canvas).catch(() => []))[0]?.rawValue ?? null;
+}
+
+/**
+ * 把畫面上看得到的那一塊（video 以 object-fit: cover 填滿相機框）畫到 canvas。
+ * 只對這一塊偵測：畫面外的條碼不會被讀到，預覽的書就是鏡頭對著的那本。
+ */
+function capture(canvas: HTMLCanvasElement): boolean {
+  const { videoWidth: vw, videoHeight: vh } = ui.video;
+  const box = ui.cameraBox.getBoundingClientRect();
+  if (!vw || !vh || !box.width || !box.height) return false;
+  const crop = coverCrop(vw, vh, box.width / box.height);
+  const scale = Math.min(1, DETECT_MAX_WIDTH / crop.width);
+  canvas.width = Math.round(crop.width * scale);
+  canvas.height = Math.round(crop.height * scale);
+  canvas.getContext("2d")!.drawImage(ui.video, crop.x, crop.y, crop.width, crop.height, 0, 0, canvas.width, canvas.height);
+  return true;
+}
+
+/** 偵測到的條碼填進輸入框，等確認；不移動焦點，手機上才不會跳出鍵盤蓋住相機。 */
+function fill(code: string): void {
+  if (ui.input.value.trim() === code) return;
+  ui.input.value = code;
+  lastInputAt = Date.now();
+  renderPreview();
 }
 
 async function startCamera(): Promise<void> {
   const detect = await createDetector();
   const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
   ui.video.srcObject = stream;
-  ui.video.hidden = false;
+  ui.cameraBox.hidden = false;
   ui.camera.textContent = "關閉相機";
   await ui.video.play();
-  let last = { value: "", at: 0 };
+  const canvas = document.createElement("canvas");
   const loop = async () => {
     if (!ui.video.srcObject) return;
-    const value = await detect(ui.video);
-    if (value && !(value === last.value && Date.now() - last.at < CAMERA_REPEAT_MS)) {
-      last = { value, at: Date.now() };
-      scan(value);
-    }
+    const value = capture(canvas) ? await detect(canvas) : null;
+    if (value) fill(value.trim());
     setTimeout(loop, 250);
   };
   void loop();
@@ -415,7 +475,7 @@ async function startCamera(): Promise<void> {
 function stopCamera(): void {
   (ui.video.srcObject as MediaStream | null)?.getTracks().forEach((t) => t.stop());
   ui.video.srcObject = null;
-  ui.video.hidden = true;
+  ui.cameraBox.hidden = true;
   ui.camera.textContent = "相機";
 }
 
