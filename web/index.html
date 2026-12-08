@@ -41,7 +41,13 @@
       form { display: flex; gap: 8px; margin-top: 12px; }
       form input { flex: 1; min-width: 0; font-size: 1.2em; }
       form button[type="submit"] { background: var(--accent); border-color: var(--accent); color: #fff; }
-      video { width: 100%; margin-top: 12px; border-radius: 8px; }
+      /* 相機裁成 2:1 橫條，中間一條瞄準線；偵測範圍與看得到的範圍相同（main.ts 的 capture）。 */
+      .camera { position: relative; aspect-ratio: 2 / 1; margin-top: 12px; border-radius: 8px; overflow: hidden; background: #000; }
+      .camera[hidden] { display: none; }
+      .camera video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+      .camera::after { content: ""; position: absolute; left: 8%; right: 8%; top: 50%; border-top: 2px solid rgb(255 64 64 / 0.8); }
+      .preview { margin-top: 12px; padding: 12px 16px; border-radius: 8px; border: 2px dashed var(--accent); font-size: 1.15em; font-weight: 600; }
+      .preview.here { border-color: var(--line); color: var(--muted); font-weight: 400; }
       .result { margin-top: 12px; padding: 16px; border-radius: 8px; font-size: 1.25em; font-weight: 600; min-height: 3.2em; white-space: pre-line; }
       .result.ok { background: var(--ok-bg); color: var(--ok-fg); }
       .result.error { background: var(--err-bg); color: var(--err-fg); }
@@ -81,9 +87,10 @@
     <form id="form" autocomplete="off">
       <input id="input" inputmode="text" placeholder="條碼" aria-label="條碼" />
       <button type="button" id="camera" hidden>相機</button>
-      <button type="submit">刷入</button>
+      <button type="submit">確認</button>
     </form>
-    <video id="video" playsinline muted hidden></video>
+    <div id="camera-box" class="camera" hidden><video id="video" playsinline muted></video></div>
+    <div id="preview" class="preview" hidden></div>
     <div id="result" class="result info"></div>
     <h2>最近刷過</h2>
     <ol id="recent"></ol>
