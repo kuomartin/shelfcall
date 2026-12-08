@@ -81,7 +81,7 @@ test("checkBooks lists rows a person has to fix", () => {
 
 const rosterHeaders = ["班級", "座號", "姓名"];
 
-test("roster groups children by class in seat order", () => {
+test("roster groups students by class in seat order", () => {
   const t: Table = {
     headers: rosterHeaders,
     rows: [
