@@ -27,7 +27,7 @@ const ui = {
   cls: $<HTMLSelectElement>("cls"),
   placeMode: $<HTMLButtonElement>("place-mode"),
   lendMode: $<HTMLButtonElement>("lend-mode"),
-  children: $("children"),
+  students: $("students"),
   target: $("target"),
   status: $("status"),
   pending: $("pending"),
@@ -109,7 +109,7 @@ let roster: Roster = {};
 type Mode = "place" | "lend";
 let mode: Mode = load("mode") === "lend" ? "lend" : "place";
 /** 借閱模式點選的學生；換班或重新整理就清掉，免得把書記到上一位名下。 */
-let child: string | null = null;
+let student: string | null = null;
 const recent: Recent[] = [];
 let lastSuccessAt: number | null = null;
 let lastFailureAt: number | null = null;
@@ -236,8 +236,8 @@ function target(): State | string {
   const cls = ui.cls.value;
   if (mode === "place") return place(cls);
   if (cls === SCHOOL) return "借閱要先選班級";
-  if (!child) return "先點選借書的小朋友";
-  return loan(cls, child);
+  if (!student) return "先點選借書的學生";
+  return loan(cls, student);
 }
 
 function renderTarget(): void {
@@ -247,22 +247,22 @@ function renderTarget(): void {
   ui.lendMode.disabled = !lendable;
   ui.placeMode.setAttribute("aria-pressed", String(mode === "place"));
   ui.lendMode.setAttribute("aria-pressed", String(mode === "lend"));
-  ui.children.hidden = mode !== "lend";
+  ui.students.hidden = mode !== "lend";
   const names = roster[cls] ?? [];
   if (mode === "lend") {
     if (!names.length) {
       const p = document.createElement("p");
       p.textContent = "學生分頁沒有這一班的名單，請管理者新增。";
-      ui.children.replaceChildren(p);
+      ui.students.replaceChildren(p);
     } else {
-      ui.children.replaceChildren(
+      ui.students.replaceChildren(
         ...names.map((name) => {
           const button = document.createElement("button");
           button.type = "button";
           button.textContent = name;
-          button.setAttribute("aria-pressed", String(name === child));
+          button.setAttribute("aria-pressed", String(name === student));
           button.addEventListener("click", () => {
-            child = name;
+            student = name;
             renderTarget();
             ui.input.focus();
           });
@@ -273,7 +273,7 @@ function renderTarget(): void {
   }
   const t = target();
   ui.target.className = typeof t === "string" ? "target missing" : `target ${mode}`;
-  ui.target.textContent = typeof t === "string" ? t : mode === "lend" ? `借給：${child}` : `放到：${cls}（借閱中的書會還書）`;
+  ui.target.textContent = typeof t === "string" ? t : mode === "lend" ? `借給：${student}` : `放到：${cls}（借閱中的書會還書）`;
   renderPreview();
 }
 
@@ -291,7 +291,7 @@ function applyBootstrap(data: BootstrapResult): void {
   const previous = ui.cls.value || load("class") || SCHOOL;
   ui.cls.replaceChildren(...data.classes.map((c) => new Option(c, c)));
   ui.cls.value = data.classes.includes(previous) ? previous : SCHOOL;
-  if (child && !roster[ui.cls.value]?.includes(child)) child = null;
+  if (student && !roster[ui.cls.value]?.includes(student)) student = null;
   renderTarget();
 }
 
@@ -394,7 +394,7 @@ ui.input.addEventListener("input", () => {
 });
 ui.cls.addEventListener("change", () => {
   store("class", ui.cls.value);
-  child = null;
+  student = null;
   renderTarget();
   renderLoans();
   ui.input.focus();
