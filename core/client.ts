@@ -61,6 +61,25 @@ export interface OpenLoan {
   at: number;
 }
 
+/** 一位學生借閱中的書。 */
+export interface StudentLoans {
+  student: string;
+  loans: OpenLoan[];
+}
+
+/** 依名單順序分組；名單上沒有的借閱人（轉出、改名）排在最後，依先借的順序。 */
+export function loansByStudent(loans: readonly OpenLoan[], roster: readonly string[]): StudentLoans[] {
+  const groups = new Map<string, OpenLoan[]>();
+  for (const l of loans) groups.set(l.borrower, [...(groups.get(l.borrower) ?? []), l]);
+  const rank = (name: string) => {
+    const i = roster.indexOf(name);
+    return i === -1 ? roster.length : i;
+  };
+  return [...groups]
+    .map(([student, list]) => ({ student, loans: list }))
+    .sort((a, b) => rank(a.student) - rank(b.student));
+}
+
 interface Known {
   state: State;
   /** 借閱中時的借閱時間。 */
