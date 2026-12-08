@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Catalog } from "./books.ts";
-import { connectivity, Shelf, SyncClient } from "./client.ts";
+import { connectivity, loansByStudent, Shelf, SyncClient, type OpenLoan } from "./client.ts";
 import { loan, place, type Change, type Entry, type State } from "./sync.ts";
 
 const catalog: Catalog = {
@@ -115,4 +115,14 @@ test("only a failed or stalled offline request counts as offline", () => {
   assert.equal(connectivity({ ...base, lastFailureAt: 2 }), "offline");
   assert.equal(connectivity({ ...base, inFlightSince: 5_000 }), "delayed");
   assert.equal(connectivity({ ...base, inFlightSince: 5_000, online: false }), "offline");
+});
+
+test("open loans group by student in roster order, unknown names last", () => {
+  const l = (code: string, borrower: string, at: number): OpenLoan => ({ code, title: code, borrower, at });
+  const groups = loansByStudent([l("1", "小美", 1), l("2", "小明", 2), l("3", "轉出生", 3), l("4", "小美", 4)], ["小明", "小美"]);
+  assert.deepEqual(groups.map((g) => [g.student, g.loans.map((x) => x.code)]), [
+    ["小明", ["2"]],
+    ["小美", ["1", "4"]],
+    ["轉出生", ["3"]],
+  ]);
 });
