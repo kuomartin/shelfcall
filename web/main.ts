@@ -129,8 +129,18 @@ ui.theme.addEventListener("click", () => {
   store("theme", theme);
 });
 
+/** crypto.randomUUID 只在安全來源（HTTPS、localhost）提供；用區網 IP 開頁時改用 getRandomValues 組出同樣格式的 v4 UUID。 */
+function uuid(): string {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
 function deviceId(): string {
-  const id = load("deviceId") ?? `dev-${crypto.randomUUID().slice(0, 8)}`;
+  const id = load("deviceId") ?? `dev-${uuid().slice(0, 8)}`;
   store("deviceId", id);
   return id;
 }
@@ -465,7 +475,7 @@ function blockedOffline(): boolean {
 }
 
 function next(): { scanId: string; at: number } {
-  return { scanId: crypto.randomUUID(), at: Date.now() };
+  return { scanId: uuid(), at: Date.now() };
 }
 
 function scan(raw: string): void {
