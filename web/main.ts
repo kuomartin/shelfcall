@@ -184,6 +184,9 @@ let lastFailureAt: number | null = null;
 let lastError = "";
 let inFlightSince: number | null = null;
 let shownConnectivity: Connectivity | null = null;
+let refocusWhenOnline = false;
+/** 班級選單是從輸入框切過去的：換班後把焦點還給輸入框，條碼槍才接得上。 */
+let clsFromInput = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
 
 function state(): Connectivity {
@@ -208,16 +211,20 @@ function renderStatus(): void {
   const n = client.pending().length;
   ui.pending.textContent = n ? `未送出 ${n} 筆` : "";
   if (s === shownConnectivity) return;
-  const wasOffline = shownConnectivity === "offline";
   shownConnectivity = s;
   const off = offline();
+  // 停用輸入框會讓它失去焦點；離線前焦點在輸入框（條碼槍、鍵盤），恢復時還回去。
+  if (off && document.activeElement === ui.input) refocusWhenOnline = true;
   ui.app.classList.toggle("offline", off);
   ui.input.disabled = off;
   ui.camera.disabled = off;
   ui.input.placeholder = off ? "離線中，暫停刷入" : "刷入或輸入條碼";
   if (off) stopCamera();
   renderCard();
-  if (wasOffline && !off) ui.input.focus();
+  if (!off && refocusWhenOnline) {
+    refocusWhenOnline = false;
+    ui.input.focus();
+  }
 }
 
 function clock(at: number): string {
@@ -259,6 +266,11 @@ function renderCard(): void {
     const p = partsOf(outcome, ui.cls.value);
     const here = outcome.kind !== "change";
     const confirm = el("button", { type: "submit", form: "form", class: "confirm" }, el("b", {}, "確認"), el("small", {}, "或按 Enter"));
+    const cancel = el("button", { type: "button", class: "ghost" }, "取消");
+    cancel.addEventListener("click", () => {
+      ui.input.value = "";
+      renderCard();
+    });
     card.className = here ? "card preview same" : "card preview";
     card.replaceChildren(
       el(
@@ -268,7 +280,7 @@ function renderCard(): void {
         el("div", { class: "title" }, p.title),
         here ? el("div", { class: "note" }, p.note) : flow(p.from, p.to),
       ),
-      confirm,
+      el("div", { class: "actions" }, confirm, cancel),
     );
   } else if (last?.kind === "result") {
     const p = last.parts;
@@ -503,6 +515,14 @@ function undo(r: Recent): void {
 
 let lastInputAt = 0;
 
+/**
+ * 按鈕不搶焦點：焦點在輸入框時（條碼槍、鍵盤）留在輸入框，不在時（相機、觸控）也不跳過去，免得螢幕鍵盤蓋住畫面。
+ * 只擋滑鼠與觸控按下時的聚焦，Tab 鍵照常可以移到按鈕上。
+ */
+document.addEventListener("mousedown", (ev) => {
+  if ((ev.target as Element).closest("button")) ev.preventDefault();
+});
+
 /** 確認：按卡片上的確認鈕，或在輸入框按 Enter。重新判定，不沿用預覽：預覽之後其他入口可能已經改過這一冊。 */
 ui.form.addEventListener("submit", (ev) => {
   ev.preventDefault();
@@ -510,7 +530,6 @@ ui.form.addEventListener("submit", (ev) => {
   ui.input.value = "";
   scan(value);
   renderCard();
-  ui.input.focus();
 });
 ui.input.addEventListener("beforeinput", (ev) => {
   if (ev.inputType.startsWith("insert") && previewed && Date.now() - lastInputAt > REPLACE_IDLE_MS) ui.input.value = "";
@@ -525,8 +544,11 @@ ui.cls.addEventListener("change", () => {
   renderTarget();
   renderLoans();
   renderTabs();
+  if (clsFromInput) ui.input.focus();
   if (mode === "lend") openPicker();
-  else ui.input.focus();
+});
+ui.cls.addEventListener("focus", (ev) => {
+  clsFromInput = ev.relatedTarget === ui.input;
 });
 
 function setMode(next: Mode): void {
@@ -534,12 +556,10 @@ function setMode(next: Mode): void {
   store("mode", mode);
   renderTarget();
   if (mode === "lend" && !student) openPicker();
-  else ui.input.focus();
 }
 ui.placeMode.addEventListener("click", () => setMode("place"));
 ui.lendMode.addEventListener("click", () => setMode("lend"));
 
-ui.picker.addEventListener("close", () => ui.input.focus());
 ui.pickerClose.addEventListener("click", () => ui.picker.close());
 ui.picker.addEventListener("click", (ev) => {
   if (ev.target === ui.picker) ui.picker.close();
